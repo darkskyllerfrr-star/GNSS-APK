@@ -1,18 +1,22 @@
 # GNSS-APK
 
-Application Android native en Java qui lit le provider GPS/GNSS et affiche un compteur de vitesse, une carte OpenStreetMap et un skyplot des constellations.
+Application Android native en Java qui lit le provider GPS/GNSS et affiche un compteur de vitesse, une carte OpenStreetMap, un skyplot des constellations et un gestionnaire de couches.
 
 ## Fonctionnalités
 
-- Onglets Vitesse, Carte et Constellations.
+- Onglets Vitesse, Carte, Constellations et Couches.
 - Vitesse instantanée en km/h et en nœuds avec cadran progressif de 0 à 250 km/h.
 - Latitude, longitude, altitude et précision affichées.
 - Carte OpenStreetMap avec position et zoom multitouch.
+- Bouton **+1 GPS** pour ajouter un point à la position courante et incrémenter le compteur.
+- Import de couches **SHP**, **KML** et **TXT** avec points, lignes et polygones.
+- Fichiers TXT au format CSV avec en-tête contenant `latitude`/`lat` et `longitude`/`lon`/`lng`.
+- Fichiers SHP lus pour leurs géométries ; les attributs `.dbf` ne sont pas importés.
+- Affichage, masquage, suppression et sauvegarde locale des couches.
 - Skyplot des satellites GPS, GLONASS, Galileo, BeiDou, QZSS, NavIC et SBAS avec compteurs.
 - Fallback vers la localisation réseau si aucun fix satellite n’est disponible, avec source affichée.
 - Calcul de la vitesse à partir de la distance et du temps si le provider ne fournit pas de vitesse.
-- Demande des permissions de localisation au premier lancement.
-- Tuiles OSM téléchargées via Internet ; aucune position n’est enregistrée.
+- Tuiles OSM téléchargées via Internet ; aucune position n’est envoyée à un serveur.
 - Le RTK temps réel n’est pas inclus : il nécessite un récepteur GNSS externe compatible et un flux RTCM/NTRIP.
 
 ## Compiler

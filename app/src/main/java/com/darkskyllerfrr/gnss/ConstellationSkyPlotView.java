@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ConstellationSkyPlotView extends View {
+    private static final int CONSTELLATION_NAVIC = 7;
     private static class SatelliteData {
         final int constellation;
         final float azimuth;
@@ -116,7 +117,7 @@ public class ConstellationSkyPlotView extends View {
                 return Color.rgb(229, 115, 115);
             case GnssStatus.CONSTELLATION_QZSS:
                 return Color.rgb(186, 104, 200);
-            case GnssStatus.CONSTELLATION_IRNSS:
+            case CONSTELLATION_NAVIC:
                 return Color.rgb(77, 182, 172);
             case GnssStatus.CONSTELLATION_SBAS:
                 return Color.rgb(144, 164, 174);

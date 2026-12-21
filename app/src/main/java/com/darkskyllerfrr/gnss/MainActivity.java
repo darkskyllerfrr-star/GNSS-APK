@@ -3,41 +3,63 @@ package com.darkskyllerfrr.gnss;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Color;
 import android.location.GnssStatus;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.OpenableColumns;
+import android.widget.ListView;
 import android.widget.TabHost;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.Marker;
+import org.osmdroid.views.overlay.Overlay;
+import org.osmdroid.views.overlay.Polyline;
+import org.osmdroid.views.overlay.Polygon;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
 public class MainActivity extends Activity implements LocationListener {
     private static final int LOCATION_PERMISSION_REQUEST = 1001;
+    private static final int IMPORT_LAYER_REQUEST = 1002;
+    private static final String MANUAL_LAYER_NAME = "Points GPS";
+    private static final int CONSTELLATION_NAVIC = 7;
     private static final String[] SUPPORTED_PROVIDERS = {
             LocationManager.GPS_PROVIDER,
             LocationManager.NETWORK_PROVIDER
     };
 
     private final Set<String> requestedProviders = new HashSet<>();
+    private final List<Overlay> layerOverlays = new ArrayList<>();
     private LocationManager locationManager;
     private SpeedometerView speedometerView;
     private TextView statusText;
     private TextView detailsText;
     private Location previousLocation;
+    private Location lastLocation;
     private MapView mapView;
     private Marker locationMarker;
     private boolean mapCentered;
@@ -45,6 +67,10 @@ public class MainActivity extends Activity implements LocationListener {
     private TextView satelliteSummaryText;
     private TextView constellationCountsText;
     private boolean gnssStatusRegistered;
+    private List<MapLayer> layers = new ArrayList<>();
+    private MapLayer manualLayer;
+    private LayerAdapter layerAdapter;
+    private TextView pointCounterText;
 
     private final GnssStatus.Callback gnssStatusCallback = new GnssStatus.Callback() {
         @Override
@@ -87,6 +113,9 @@ public class MainActivity extends Activity implements LocationListener {
         tabHost.addTab(tabHost.newTabSpec("constellations")
                 .setIndicator(createTabIndicator(getString(R.string.tab_constellations)))
                 .setContent(R.id.tab_constellations));
+        tabHost.addTab(tabHost.newTabSpec("layers")
+                .setIndicator(createTabIndicator(getString(R.string.tab_layers)))
+                .setContent(R.id.tab_layers));
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
         speedometerView = findViewById(R.id.speedometer);
         statusText = findViewById(R.id.statusText);
@@ -98,6 +127,27 @@ public class MainActivity extends Activity implements LocationListener {
         constellationSkyPlotView = findViewById(R.id.constellationSkyPlot);
         satelliteSummaryText = findViewById(R.id.satelliteSummaryText);
         constellationCountsText = findViewById(R.id.constellationCountsText);
+        pointCounterText = findViewById(R.id.pointCounterText);
+        layers = LayerStore.load(this);
+        manualLayer = null;
+        for (MapLayer layer : layers) {
+            if (MANUAL_LAYER_NAME.equals(layer.name)) {
+                manualLayer = layer;
+                break;
+            }
+        }
+        if (manualLayer == null) {
+            manualLayer = new MapLayer(MANUAL_LAYER_NAME);
+            layers.add(manualLayer);
+        }
+        layerAdapter = new LayerAdapter(this, layers, this::onLayersChanged);
+        ListView layerListView = findViewById(R.id.layerListView);
+        layerListView.setAdapter(layerAdapter);
+        layerListView.setEmptyView(findViewById(R.id.layersEmptyText));
+        findViewById(R.id.importLayerButton).setOnClickListener(v -> openLayerPicker());
+        findViewById(R.id.addGpsPointButton).setOnClickListener(v -> addGpsPoint());
+        updatePointCounter();
+        rebuildLayerOverlays();
         if (!hasLocationPermission()) {
             requestPermissions(
                     new String[]{
@@ -247,7 +297,7 @@ public class MainActivity extends Activity implements LocationListener {
                 counts[GnssStatus.CONSTELLATION_GALILEO],
                 counts[GnssStatus.CONSTELLATION_BEIDOU],
                 counts[GnssStatus.CONSTELLATION_QZSS],
-                counts[GnssStatus.CONSTELLATION_IRNSS],
+                counts[CONSTELLATION_NAVIC],
                 counts[GnssStatus.CONSTELLATION_SBAS]
         ));
     }
@@ -293,6 +343,7 @@ public class MainActivity extends Activity implements LocationListener {
 
     @Override
     public void onLocationChanged(Location location) {
+        lastLocation = location;
         if (previousLocation != null
                 && !Objects.equals(previousLocation.getProvider(), location.getProvider())) {
             previousLocation = null;
@@ -322,9 +373,11 @@ public class MainActivity extends Activity implements LocationListener {
         GeoPoint point = new GeoPoint(location.getLatitude(), location.getLongitude());
         if (locationMarker == null) {
             locationMarker = new Marker(mapView);
-            mapView.getOverlays().add(locationMarker);
         }
         locationMarker.setPosition(point);
+        if (!mapView.getOverlays().contains(locationMarker)) {
+            mapView.getOverlays().add(locationMarker);
+        }
         if (!mapCentered) {
             mapView.getController().setCenter(point);
             mapView.getController().setZoom(16.0);
@@ -364,5 +417,169 @@ public class MainActivity extends Activity implements LocationListener {
         if (isSupportedProvider(provider)) {
             startLocationUpdates();
         }
+    }
+
+    private void openLayerPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, IMPORT_LAYER_REQUEST);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != IMPORT_LAYER_REQUEST || resultCode != RESULT_OK
+                || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        try {
+            String displayName = getDisplayName(uri);
+            String extension = getExtension(displayName);
+            String baseName = displayName;
+            int dot = displayName.lastIndexOf('.');
+            if (dot > 0) {
+                baseName = displayName.substring(0, dot);
+            }
+            byte[] content = readBytes(uri);
+            MapLayer layer;
+            switch (extension) {
+                case "shp":
+                    layer = LayerImporter.fromShapefile(content, baseName);
+                    break;
+                case "kml":
+                    layer = LayerImporter.fromKml(new String(content, StandardCharsets.UTF_8), baseName);
+                    break;
+                case "txt":
+                    layer = LayerImporter.fromCsv(new String(content, StandardCharsets.UTF_8), baseName);
+                    break;
+                default:
+                    throw new IllegalArgumentException("Format nonsupporté");
+            }
+            layers.add(layer);
+            onLayersChanged();
+            Toast.makeText(this, getString(R.string.layer_imported, layer.name), Toast.LENGTH_SHORT).show();
+        } catch (Exception exception) {
+            Toast.makeText(
+                    this,
+                    getString(R.string.layer_import_error, exception.getMessage()),
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    private String getDisplayName(Uri uri) {
+        String name = null;
+        try (Cursor cursor = getContentResolver().query(
+                uri,
+                new String[]{OpenableColumns.DISPLAY_NAME},
+                null,
+                null,
+                null
+        )) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) {
+                    name = cursor.getString(index);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (name == null || name.trim().isEmpty()) {
+            name = uri.getLastPathSegment();
+        }
+        if (name == null || name.trim().isEmpty()) {
+            name = "couche";
+        }
+        return name;
+    }
+
+    private String getExtension(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot >= 0 ? name.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+    }
+
+    private byte[] readBytes(Uri uri) throws IOException {
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                throw new IOException("Fichier illisible");
+            }
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
+            return output.toByteArray();
+        }
+    }
+
+    private void addGpsPoint() {
+        if (lastLocation == null) {
+            Toast.makeText(this, R.string.gps_position_unavailable, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        manualLayer.points.add(new GeoPoint(lastLocation.getLatitude(), lastLocation.getLongitude()));
+        onLayersChanged();
+    }
+
+    private void onLayersChanged() {
+        if (!layers.contains(manualLayer)) {
+            manualLayer = new MapLayer(MANUAL_LAYER_NAME);
+            layers.add(manualLayer);
+        }
+        try {
+            LayerStore.save(this, layers);
+        } catch (IOException exception) {
+            Toast.makeText(this, R.string.layer_save_error, Toast.LENGTH_SHORT).show();
+        }
+        rebuildLayerOverlays();
+        updatePointCounter();
+        layerAdapter.notifyDataSetChanged();
+    }
+
+    private void updatePointCounter() {
+        pointCounterText.setText(getString(R.string.point_counter, manualLayer.points.size()));
+    }
+
+    private void rebuildLayerOverlays() {
+        if (mapView == null) {
+            return;
+        }
+        mapView.getOverlays().removeAll(layerOverlays);
+        layerOverlays.clear();
+        for (MapLayer layer : layers) {
+            if (!layer.visible) {
+                continue;
+            }
+            for (GeoPoint point : layer.points) {
+                Marker marker = new Marker(mapView);
+                marker.setPosition(point);
+                layerOverlays.add(marker);
+            }
+            for (List<GeoPoint> line : layer.lines) {
+                Polyline polyline = new Polyline(mapView);
+                polyline.setPoints(line);
+                polyline.setColor(Color.rgb(79, 195, 247));
+                polyline.setWidth(5.0f);
+                layerOverlays.add(polyline);
+            }
+            for (List<GeoPoint> polygonPoints : layer.polygons) {
+                Polygon polygon = new Polygon(mapView);
+                polygon.setPoints(polygonPoints);
+                polygon.setFillColor(Color.argb(60, 79, 195, 247));
+                polygon.setStrokeColor(Color.rgb(79, 195, 247));
+                polygon.setStrokeWidth(3.0f);
+                layerOverlays.add(polygon);
+            }
+        }
+        for (Overlay overlay : layerOverlays) {
+            mapView.getOverlays().add(overlay);
+        }
+        if (locationMarker != null && !mapView.getOverlays().contains(locationMarker)) {
+            mapView.getOverlays().add(locationMarker);
+        }
+        mapView.invalidate();
     }
 }

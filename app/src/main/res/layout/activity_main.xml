@@ -33,6 +33,10 @@
             <include
                 android:id="@+id/tab_constellations"
                 layout="@layout/tab_constellations" />
+
+            <include
+                android:id="@+id/tab_layers"
+                layout="@layout/tab_layers" />
         </FrameLayout>
     </LinearLayout>
 </TabHost>
