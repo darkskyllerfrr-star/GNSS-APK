@@ -6,12 +6,14 @@
     <string name="speedometer_description">Compteur de vitesse GNSS</string>
     <string name="speed_value_description">Vitesse : %1$.0f km/h</string>
     <string name="status_permission">Autorisation de localisation requise</string>
-    <string name="status_requesting">Activation du GNSS…</string>
-    <string name="status_waiting">Recherche du signal GNSS…</string>
-    <string name="status_active">GNSS actif</string>
+    <string name="status_waiting">Recherche de la position…</string>
+    <string name="status_active">Position GNSS</string>
+    <string name="status_network_active">Position réseau</string>
     <string name="status_permission_denied">Autorisation de localisation refusée</string>
-    <string name="status_gps_disabled">Activez le GPS dans les réglages</string>
-    <string name="status_unavailable">GNSS indisponible sur cet appareil</string>
-    <string name="location_details_placeholder">Latitude : —\nLongitude : —\nAltitude : —\nPrécision : —</string>
-    <string name="location_details">Latitude : %1$.5f\nLongitude : %2$.5f\nAltitude : %3$.1f m\nPrécision : %4$.1f m\nVitesse : %5$.1f km/h (%6$.1f nœuds)</string>
+    <string name="status_location_disabled">Activez la localisation dans les réglages</string>
+    <string name="status_unavailable">Localisation indisponible sur cet appareil</string>
+    <string name="provider_gps">GNSS/GPS</string>
+    <string name="provider_network">Réseau</string>
+    <string name="location_details_placeholder">Source : —\nLatitude : —\nLongitude : —\nAltitude : —\nPrécision : —</string>
+    <string name="location_details">Source : %7$s\nLatitude : %1$.5f\nLongitude : %2$.5f\nAltitude : %3$.1f m\nPrécision : %4$.1f m\nVitesse : %5$.1f km/h (%6$.1f nœuds)</string>
 </resources>

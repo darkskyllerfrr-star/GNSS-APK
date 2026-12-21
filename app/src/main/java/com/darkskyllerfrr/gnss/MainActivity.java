@@ -11,15 +11,23 @@ import android.os.Bundle;
 import android.os.Looper;
 import android.widget.TextView;
 
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
 public class MainActivity extends Activity implements LocationListener {
     private static final int LOCATION_PERMISSION_REQUEST = 1001;
+    private static final String[] SUPPORTED_PROVIDERS = {
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER
+    };
 
+    private final Set<String> requestedProviders = new HashSet<>();
     private LocationManager locationManager;
     private SpeedometerView speedometerView;
     private TextView statusText;
     private TextView detailsText;
     private Location previousLocation;
-    private boolean updatesRequested;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,41 +71,77 @@ public class MainActivity extends Activity implements LocationListener {
 
     @SuppressLint("MissingPermission")
     private void startLocationUpdates() {
-        if (updatesRequested || !hasLocationPermission()) {
+        if (!hasLocationPermission()) {
             return;
         }
-        if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-            statusText.setText(R.string.status_gps_disabled);
+        boolean requested = false;
+        boolean permissionDenied = false;
+        boolean providerError = false;
+        for (String provider : SUPPORTED_PROVIDERS) {
+            if (requestedProviders.contains(provider)) {
+                continue;
+            }
+            try {
+                if (!locationManager.isProviderEnabled(provider)) {
+                    continue;
+                }
+                locationManager.requestLocationUpdates(
+                        provider,
+                        1000L,
+                        0.5f,
+                        this,
+                        Looper.getMainLooper()
+                );
+                requestedProviders.add(provider);
+                requested = true;
+            } catch (SecurityException exception) {
+                permissionDenied = true;
+            } catch (IllegalArgumentException exception) {
+                providerError = true;
+            }
+        }
+        if (permissionDenied) {
+            statusText.setText(R.string.status_permission_denied);
             speedometerView.clearSpeed();
             return;
         }
-        try {
-            locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    1000L,
-                    0.5f,
-                    this,
-                    Looper.getMainLooper()
+        if (requestedProviders.isEmpty()) {
+            speedometerView.clearSpeed();
+            statusText.setText(
+                    providerError || hasEnabledProvider()
+                            ? R.string.status_unavailable
+                            : R.string.status_location_disabled
             );
-            updatesRequested = true;
+            return;
+        }
+        if (requested) {
             speedometerView.clearSpeed();
             detailsText.setText(R.string.location_details_placeholder);
             statusText.setText(R.string.status_waiting);
-        } catch (SecurityException exception) {
-            statusText.setText(R.string.status_permission_denied);
-        } catch (IllegalArgumentException exception) {
-            statusText.setText(R.string.status_unavailable);
-            speedometerView.clearSpeed();
         }
     }
 
     @SuppressLint("MissingPermission")
     private void stopLocationUpdates() {
-        if (updatesRequested) {
+        if (!requestedProviders.isEmpty()) {
             locationManager.removeUpdates(this);
-            updatesRequested = false;
+            requestedProviders.clear();
         }
         previousLocation = null;
+    }
+
+    private boolean hasEnabledProvider() {
+        for (String provider : locationManager.getProviders(true)) {
+            if (isSupportedProvider(provider)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isSupportedProvider(String provider) {
+        return LocationManager.GPS_PROVIDER.equals(provider)
+                || LocationManager.NETWORK_PROVIDER.equals(provider);
     }
 
     @Override
@@ -120,12 +164,18 @@ public class MainActivity extends Activity implements LocationListener {
 
     @Override
     public void onLocationChanged(Location location) {
+        if (previousLocation != null
+                && !Objects.equals(previousLocation.getProvider(), location.getProvider())) {
+            previousLocation = null;
+        }
         float speedKmh = readSpeedKmh(location);
         previousLocation = location;
         speedometerView.setSpeedKmh(speedKmh);
-        statusText.setText(R.string.status_active);
+        boolean gps = LocationManager.GPS_PROVIDER.equals(location.getProvider());
+        statusText.setText(gps ? R.string.status_active : R.string.status_network_active);
         double altitude = location.hasAltitude() ? location.getAltitude() : 0.0;
         float accuracy = location.hasAccuracy() ? location.getAccuracy() : 0.0f;
+        String providerName = getString(gps ? R.string.provider_gps : R.string.provider_network);
         detailsText.setText(getString(
                 R.string.location_details,
                 location.getLatitude(),
@@ -133,7 +183,8 @@ public class MainActivity extends Activity implements LocationListener {
                 altitude,
                 accuracy,
                 speedKmh,
-                speedKmh / 1.852f
+                speedKmh / 1.852f,
+                providerName
         ));
     }
 
@@ -151,18 +202,22 @@ public class MainActivity extends Activity implements LocationListener {
         return 0.0f;
     }
 
+    @SuppressLint("MissingPermission")
     @Override
     public void onProviderDisabled(String provider) {
-        if (LocationManager.GPS_PROVIDER.equals(provider)) {
-            statusText.setText(R.string.status_gps_disabled);
-            speedometerView.clearSpeed();
+        if (!isSupportedProvider(provider)) {
+            return;
         }
+        locationManager.removeUpdates(this);
+        requestedProviders.clear();
+        previousLocation = null;
+        startLocationUpdates();
     }
 
     @Override
     public void onProviderEnabled(String provider) {
-        if (LocationManager.GPS_PROVIDER.equals(provider)) {
-            statusText.setText(R.string.status_waiting);
+        if (isSupportedProvider(provider)) {
+            startLocationUpdates();
         }
     }
 }

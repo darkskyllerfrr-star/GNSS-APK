@@ -7,9 +7,10 @@ Application Android native en Java qui lit le provider GPS/GNSS et affiche un co
 - Vitesse instantanée en km/h et en nœuds.
 - Cadran progressif de 0 à 250 km/h.
 - Latitude, longitude, altitude et précision affichées.
+- Fallback vers la localisation réseau si aucun fix satellite n’est disponible, avec source affichée.
 - Calcul de la vitesse à partir de la distance et du temps si le provider ne fournit pas de vitesse.
 - Demande des permissions de localisation au premier lancement.
-- Aucune connexion réseau et aucun enregistrement des positions.
+- Aucune permission Internet et aucun enregistrement des positions.
 
 ## Compiler
 
