@@ -5,4 +5,5 @@
     <color name="text_primary">#F5F7FA</color>
     <color name="text_secondary">#9AA7B2</color>
     <color name="gauge_track">#2A343D</color>
+    <color name="tab_selected">#1E2A32</color>
 </resources>

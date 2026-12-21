@@ -2,6 +2,12 @@
 <resources>
     <string name="app_name">GNSS Speed</string>
     <string name="title">GNSS SPEED</string>
+    <string name="tab_speed">Vitesse</string>
+    <string name="tab_map">Carte</string>
+    <string name="tab_constellations">Constellations</string>
+    <string name="map_description">Carte OpenStreetMap</string>
+    <string name="constellations_title">CONSTELLATIONS</string>
+    <string name="constellation_skyplot_description">Skyplot des satellites GNSS</string>
     <string name="speed_unit">km/h</string>
     <string name="speedometer_description">Compteur de vitesse GNSS</string>
     <string name="speed_value_description">Vitesse : %1$.0f km/h</string>
@@ -16,4 +22,8 @@
     <string name="provider_network">Réseau</string>
     <string name="location_details_placeholder">Source : —\nLatitude : —\nLongitude : —\nAltitude : —\nPrécision : —</string>
     <string name="location_details">Source : %7$s\nLatitude : %1$.5f\nLongitude : %2$.5f\nAltitude : %3$.1f m\nPrécision : %4$.1f m\nVitesse : %5$.1f km/h (%6$.1f nœuds)</string>
+    <string name="satellite_summary">Visibles : %1$d\nUtilisés pour le fix : %2$d</string>
+    <string name="satellite_summary_placeholder">Visibles : —\nUtilisés pour le fix : —</string>
+    <string name="constellation_counts">GPS : %1$d\nGLONASS : %2$d\nGalileo : %3$d\nBeiDou : %4$d\nQZSS : %5$d\nNavIC : %6$d\nSBAS : %7$d</string>
+    <string name="constellation_counts_placeholder">GPS : —\nGLONASS : —\nGalileo : —\nBeiDou : —\nQZSS : —\nNavIC : —\nSBAS : —</string>
 </resources>
