@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#101418</color>
+    <color name="accent">#4FC3F7</color>
+    <color name="text_primary">#F5F7FA</color>
+    <color name="text_secondary">#9AA7B2</color>
+    <color name="gauge_track">#2A343D</color>
+</resources>
